@@ -2,7 +2,7 @@
 #define PROJECT_NAME mybasicgame
 #define SPRITE_FILE spr_mybasicgame
 cls:sprites on:bitmap on:bitmap clear 10
-bload "SPRITE_FILE.bin", $30000
+bload "SPRITE_FILE.bin", SPRITE_START 
 helloworld()
 end
 proc helloworld()
