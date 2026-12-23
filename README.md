@@ -20,28 +20,34 @@ You can experiment with this repository directly, but you may need to perform th
 
 `build.sh` builds the BASIC program and sprite data, then transfers them to the connected device. It expects the required tools and hardware connection to be available; cloning the repository alone does not complete that setup.
 
-## Build Script
+## Makefile commands
 
-The build script for this project has a few options that help with cross-development.
+Run these commands from the project root. Output filenames use `PROJECT`, which defaults to `mybasicgame`.
 
-### Build Only
-If you provide no options:
+| Command | Action |
+| --- | --- |
+| `make` | Expand macros and add line numbers to `src/game.bas`, producing `build/$(PROJECT).bas`. |
+| `make sprites` | Build the sprite sheet defined in `sprites/sprites.def` as `build/spr_$(PROJECT).bin`. |
+| `make deploy` | Send the built BASIC file to the F256K2 at address `28000` using `fnxmgr.zip`. |
+| `make sprites_deploy` | Copy the built sprite binary to the F256K2's SD card using `fnxmgr.zip`. |
+| `make dist` | Build the BASIC file if needed, then package it with all `.bin` and `.pal` files in `build/` as `build/$(PROJECT).zip`. |
+| `make clean` | Remove the project's built BASIC file and ZIP, plus all `.bin` and `.pal` files in `build/`. |
+
+Build before deploying: `deploy` and `sprites_deploy` use existing files. Deployment requires a connected device and configured `foenixmgr.ini`; after deploying BASIC, use `xgo` or `xload` on the device.
+
+To refresh sprite data and create a distribution package:
 
 ```bash
-./build.sh
+make sprites
+make dist
 ```
-You will simply process all directories, move and zip up the final source in the build dir. You can then transport that zip however you'd like to deploy it manually.
 
-### Deploy All
+Packaging requires `zip`. Files appear at the archive root, and each run recreates the ZIP so removed assets are not retained.
+
+Override Makefile variables on the command line, for example:
 
 ```bash
-./build.sh --deploy
+make PROJECT=mygame dist
 ```
 
-Will deploy all assets and code to the connected F256K2 upon completion. It will prompt you to press a key after each one individually just to prevent issues with using the serial connection.
-
-### Deploy Code Only
-```bash
-./build.sh --code-only
-```
-Will deploy just the basic file to the connected F256K2. This prevents you from having to send the sprites and graphics every time.
+The directory defaults are `SRCDIR=src`, `BLDDIR=build`, `SCRDIR=scripts`, and `SPRDIR=sprites`. Keep `PROJECT` consistent with the filenames defined in `src/game.bas`; the Makefile does not update those definitions.

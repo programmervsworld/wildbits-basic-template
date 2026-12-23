@@ -6,9 +6,11 @@ PYTHON_PATH=""
 DEPLOY=false
 CODE_ONLY=false
 EMULATE=false
+INCLUDE_TILES=false
+INCLUDE_BITMAPS=false
 MAME_PATH="/home/jdowning/github/mame"
 
-PARSED_ARGS=$(getopt --options d:c:e --longoptions deploy,code-only,emulate --name "$0" -- "$@")
+PARSED_ARGS=$(getopt --options d:c:e:t --longoptions deploy,code-only,emulate,include-tilesets --name "$0" -- "$@")
 if [ $? -ne 0 ]; then exit 1; fi
 eval set -- "$PARSED_ARGS"
 echo "Parsed Args: $PARSED_ARGS"
@@ -18,6 +20,7 @@ while true; do
 		-d|--deploy) DEPLOY=true; shift ;;
 		-c|--code-only) DEPLOY=true; CODE_ONLY=true; shift ;; 
 		-e|--emulate) DEPLOY=false; EMULATE=true; shift ;;
+		-t|--include-tilesets) INCLUDE_TILES=true; shift ;;
 		--) shift; break ;;
 		*) echo "Error: Unexpected flag $1"; exit 1 ;;
 	esac	
@@ -38,6 +41,13 @@ echo "Code Only is $CODE_ONLY"
 rm -f build/*.zip
 rm -f build/*.bas
 rm -f build/*.bin
+rm -f build/*.pal
+
+prompt_key(){
+	echo -e ""
+	read -n 1 -s -p "Press any key to load next part......"
+	echo -e ""
+}
 
 send_sprites() {
     local pid status frame=0
@@ -74,9 +84,16 @@ sudo "$PYTHON_PATH" --version
 sed -i "s/^#define PROJECT_NAME .*/#define PROJECT_NAME ${projectname}/" src/game.bas
 sed -i "s/^#define SPRITE_FILE .*/#define SPRITE_FILE ${spritebin}/" src/game.bas
 
+echo "Generating numbers on basic file..."
 "$PYTHON_PATH" scripts/number.py < src/game.bas > "build/$projectname.bas"
 
+echo "Building sprites from def file..."
 "$PYTHON_PATH" scripts/spritebuild2.py sprites/sprites.def
+
+if $INCLUDE_TILES; then
+	echo "Building tilesets...."
+	"$PYTHON_PATH" scripts/png2raw.py tilesets/tileset1.png tileset1 256 256
+fi
 
 # This is a hack since copy can't send from directories for whatever reason
 mv graphics.bin ${spritebin}.bin
@@ -90,6 +107,12 @@ if $DEPLOY; then
 		echo -e ""
 		read -n 1 -s -p "Press any key to load next part......"
 		echo -e ""
+		if $INCLUDE_TILES; then
+			sudo "$PYTHON_PATH" fnxmgr.zip --copy "tileset1.bin"
+			prompt_key
+			sudo "$PYTHON_PATH" fnxmgr.zip --copy "tileset1.pal"
+			prompt_key			
+		fi
 	fi
 
 	printf '\n\033[1;96m🚀 Beaming BASIC aboard…\033[0m\n'
@@ -103,6 +126,9 @@ fi
 
 # Final step is just to zip up what we did in the build dir so that we have a copy.
 mv ${spritebin}.bin build/
+mv tileset1.bin build/
+mv tileset1.pal build/
+
 cd build || exit
 zip "$projectname.zip" "$projectname.bas" "$spritebin.bin"
 
