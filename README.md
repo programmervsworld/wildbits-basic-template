@@ -31,6 +31,7 @@ Run these commands from the project root. Output filenames use `PROJECT`, which 
 | `make deploy` | Send the built BASIC file to the F256K2 at address `28000` using `fnxmgr.zip`. |
 | `make sprites_deploy` | Copy the built sprite binary to the F256K2's SD card using `fnxmgr.zip`. |
 | `make dist` | Build the BASIC file if needed, then package it with all `.bin` and `.pal` files in `build/` as `build/$(PROJECT).zip`. |
+| `make emulate` | Build BASIC and sprites, copy the BASIC file and all `.bin` and `.pal` files in `build/` into the SD image, then launch MAME. |
 | `make clean` | Remove the project's built BASIC file and ZIP, plus all `.bin` and `.pal` files in `build/`. |
 
 Build before deploying: `deploy` and `sprites_deploy` use existing files. Deployment requires a connected device and configured `foenixmgr.ini`; after deploying BASIC, use `xgo` or `xload` on the device.
@@ -43,6 +44,14 @@ make dist
 ```
 
 Packaging requires `zip`. Files appear at the archive root, and each run recreates the ZIP so removed assets are not retained.
+
+`make emulate` uses the existing `build/f256sd.img` and the `f256k` executable and `roms/` directory under `~/github/mame`. It requires Linux loop mounting and `sudo` to update the image, which is unmounted before MAME starts. Override `MAME_PATH` or `SD_IMAGE` as needed:
+
+```bash
+make emulate MAME_PATH=/path/to/mame SD_IMAGE=/path/to/f256sd.img
+```
+
+`SD_OFFSET` defaults to `1048576` bytes (sector 2048), matching the image layout used by `build.sh`.
 
 Override Makefile variables on the command line, for example:
 
