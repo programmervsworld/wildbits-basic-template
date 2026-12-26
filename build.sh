@@ -84,8 +84,8 @@ sudo "$PYTHON_PATH" --version
 sed -i "s/^#define PROJECT_NAME .*/#define PROJECT_NAME ${projectname}/" src/game.bas
 sed -i "s/^#define SPRITE_FILE .*/#define SPRITE_FILE ${spritebin}/" src/game.bas
 
-echo "Generating numbers on basic file..."
-"$PYTHON_PATH" scripts/number.py < src/game.bas > "build/$projectname.bas"
+echo "Preprocessing BASIC source and adding line numbers..."
+"$PYTHON_PATH" scripts/preprocess.py src/game.bas > "build/$projectname.bas" || exit $?
 
 echo "Building sprites from def file..."
 "$PYTHON_PATH" scripts/spritebuild2.py sprites/sprites.def

@@ -10,9 +10,31 @@ The template's build scripts are designed around that setup process. In particul
 
 ## How customization works
 
-The BASIC source supports `#define` macros so project-specific values can be substituted during the build. `build.sh` updates the `PROJECT_NAME` and `SPRITE_FILE` definitions in `src/game.bas`, then `scripts/number.py` expands the macros and adds BASIC line numbers.
+The BASIC source supports `#define` macros so project-specific values can be substituted during the build. `build.sh` updates the `PROJECT_NAME` and `SPRITE_FILE` definitions in `src/game.bas`, then `scripts/preprocess.py` expands macros and includes and adds BASIC line numbers.
 
 This keeps filenames referenced by the BASIC program consistent with the files produced by the build. The scripts are therefore part of the CLI's project setup workflow, rather than a generic build system.
+
+### Splitting BASIC source into files
+
+Use `#INCLUDE <relativepath>` to insert another file at that point in the program:
+
+```basic
+#define PLAYER_SPEED 4
+#INCLUDE <parts/player.bas>
+end
+```
+
+Paths resolve relative to the file containing the directive. In `src/game.bas`, the example includes `src/parts/player.bas`. Included files can include other files using their own relative paths, including `../`. Directive names are case-insensitive; `#include`, `#INCLUDE`, `#define`, and `#DEFINE` work. Macro names remain case-sensitive. Bare paths and double-quoted paths are also accepted, for example `#include "parts/player setup.bas"`.
+
+Includes share macro definitions with the surrounding program in source order. Included BASIC lines receive continuous line numbers starting at 1000 in steps of 10; directives do not receive numbers. Missing files, malformed includes, absolute include paths, and include cycles fail the build with a source location. Repeated includes are allowed when they do not form a cycle.
+
+To preprocess directly, pass the source filename so its directory is known:
+
+```bash
+python3 scripts/preprocess.py src/game.bas > build/mybasicgame.bas
+```
+
+The existing stdin form still works (`python3 scripts/preprocess.py < src/game.bas`), but its includes resolve relative to the current working directory. The Makefile tracks included files through a generated `.bas.d` dependency file so edits to included code trigger a rebuild.
 
 ## Using a direct clone
 
@@ -22,19 +44,23 @@ You can experiment with this repository directly, but you may need to perform th
 
 ## Makefile commands
 
-Run these commands from the project root. Output filenames use `PROJECT`, which defaults to `mybasicgame`.
+Run these commands from the project root. BASIC and sprite output filenames use `PROJECT`, which defaults to `mybasicgame`; backgrounds use their source filenames.
 
 | Command | Action |
 | --- | --- |
-| `make` | Expand macros and add line numbers to `src/game.bas`, producing `build/$(PROJECT).bas`. |
+| `make` | Expand macros and includes and add line numbers to `src/game.bas`, producing `build/$(PROJECT).bas`. |
 | `make sprites` | Build the sprite sheet defined in `sprites/sprites.def` as `build/spr_$(PROJECT).bin`. |
-| `make deploy` | Send the built BASIC file to the F256K2 at address `28000` using `fnxmgr.zip`. |
-| `make sprites_deploy` | Copy the built sprite binary to the F256K2's SD card using `fnxmgr.zip`. |
+| `make background` | Convert every `bitmaps/*.png` to matching `.bin` and `.pal` files in `build/` (for example, `gameover.png` produces `gameover.bin` and `gameover.pal`). Requires indexed-color PNGs and Pillow. |
+| `make deploy` | Build the BASIC file if missing or out of date, then send it to the F256K2 at address `28000` using `fnxmgr.zip`. |
+| `make sprites_deploy` | Copy the built sprite binary to the F256K2's SD card using `fnxmgr.zip`, then wait for Space to confirm device completion. |
+| `make bg_deploy` | Copy the built `.pal` and `.bin` pair for every `bitmaps/*.png` to the F256K2's SD card using `fnxmgr.zip --copy`, waiting for Space after each file. |
 | `make dist` | Build the BASIC file if needed, then package it with all `.bin` and `.pal` files in `build/` as `build/$(PROJECT).zip`. |
 | `make emulate` | Build BASIC and sprites, copy the BASIC file and all `.bin` and `.pal` files in `build/` into the SD image, then launch MAME. |
 | `make clean` | Remove the project's built BASIC file and ZIP, plus all `.bin` and `.pal` files in `build/`. |
 
-Build before deploying: `deploy` and `sprites_deploy` use existing files. Deployment requires a connected device and configured `foenixmgr.ini`; after deploying BASIC, use `xgo` or `xload` on the device.
+`make deploy` builds the BASIC file if needed before transferring it. Build assets before deploying them: `sprites_deploy` and `bg_deploy` use existing files. Run `make background` before `make bg_deploy`. Background deployment checks that all expected pairs exist, stages each file in the project root for transfer, and removes the staged copy afterward, including on transfer failure. Existing files in the project root with matching names must be moved first. Deployment requires a connected device and configured `foenixmgr.ini`; after deploying BASIC, use `xgo` or `xload` on the device.
+
+The bundled `fnxmgr.zip --copy` returns after submitting the copy request; it does not wait for the firmware to finish writing the file to the SD card. Its serial `timeout` setting does not add that completion check. `bg_deploy` and `sprites_deploy` require an interactive terminal and pause after every file, including the last. Wait for the device to show that copying has finished, then press **Space** on the host computer to continue, or **Ctrl-C** to stop.
 
 To refresh sprite data and create a distribution package:
 
@@ -59,4 +85,4 @@ Override Makefile variables on the command line, for example:
 make PROJECT=mygame dist
 ```
 
-The directory defaults are `SRCDIR=src`, `BLDDIR=build`, `SCRDIR=scripts`, and `SPRDIR=sprites`. Keep `PROJECT` consistent with the filenames defined in `src/game.bas`; the Makefile does not update those definitions.
+The directory defaults are `SRCDIR=src`, `BLDDIR=build`, `SCRDIR=scripts`, `SPRDIR=sprites`, and `BMPDIR=bitmaps`. Keep `PROJECT` consistent with the filenames defined in `src/game.bas`; the Makefile does not update those definitions.
